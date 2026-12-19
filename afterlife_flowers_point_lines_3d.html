@@ -1,0 +1,1485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Asphodel · Aztec Marigold · Red Spider Lily — Point-Lines</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #000000;
+      color: #f4f4f6;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: grab;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    .font-serif-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .glass-bar {
+      background: rgba(8, 8, 12, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 10px 36px rgba(0, 0, 0, 0.75);
+    }
+
+    .ctrl-btn {
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .ctrl-btn.active {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .ctrl-btn.active[data-focus="0"] .dot {
+      background-color: #e6dcff;
+      box-shadow: 0 0 10px rgba(230, 220, 255, 0.95);
+      transform: scale(1.25);
+    }
+
+    .ctrl-btn.active[data-focus="1"] .dot {
+      background-color: #ff9914;
+      box-shadow: 0 0 10px rgba(255, 153, 20, 0.95);
+      transform: scale(1.25);
+    }
+
+    .ctrl-btn.active[data-focus="2"] .dot {
+      background-color: #ff2438;
+      box-shadow: 0 0 10px rgba(255, 36, 56, 0.95);
+      transform: scale(1.25);
+    }
+
+    .ctrl-btn.active[data-focus="-1"] .dot {
+      background-color: #ffffff;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.9);
+      transform: scale(1.25);
+    }
+
+    .ui-layer {
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    .ui-hidden .ui-layer {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+    }
+
+    #loader {
+      transition: opacity 0.7s ease, visibility 0.7s ease;
+    }
+
+    #loader.fade-out {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Minimalist Loader -->
+  <div id="loader" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black">
+    <div class="w-9 h-9 rounded-full border-2 border-white/10 border-t-[#ff3344] animate-spin mb-4"></div>
+    <p class="font-mono-tech text-[11px] tracking-[0.22em] uppercase text-white/55">Generating Point-Line Flora</p>
+  </div>
+
+  <!-- Top-Left Title & Botanical Subtitle -->
+  <header class="ui-layer fixed top-4 left-4 sm:top-6 sm:left-6 z-20 pointer-events-none select-none flex flex-col gap-1.5">
+    <h1 class="font-serif-title italic text-2xl sm:text-3xl text-white/95 tracking-wide drop-shadow-[0_2px_14px_rgba(0,0,0,0.95)]">
+      Flora of the Afterlife
+    </h1>
+    <div class="glass-bar inline-flex items-center gap-2 px-3 py-1 rounded-full w-fit">
+      <span class="w-1.5 h-1.5 rounded-full bg-white/80 shadow-[0_0_8px_#fff]"></span>
+      <span id="stats-badge" class="font-mono-tech text-[10px] sm:text-[11px] tracking-wider text-white/75">
+        Asphodel · Marigold · Spider Lily
+      </span>
+    </div>
+    <p id="flower-caption" class="font-serif-title italic text-sm sm:text-base text-white/60 pl-1 transition-opacity duration-300">
+      Three afterlife blossoms rising separately from one stem.
+    </p>
+  </header>
+
+  <!-- Bottom-Center Glass Controls -->
+  <footer class="ui-layer fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 max-w-[96vw]">
+    <div class="glass-bar rounded-full px-2 sm:px-3 py-1.5 flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar">
+      <!-- Flower Focus Buttons -->
+      <nav class="flex items-center gap-0.5 shrink-0">
+        <button class="ctrl-btn active flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-mono-tech text-white/60 hover:text-white" data-focus="-1">
+          <span class="dot w-1.5 h-1.5 rounded-full bg-white/40"></span>
+          <span>All Three</span>
+        </button>
+        <button class="ctrl-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-mono-tech text-white/60 hover:text-white" data-focus="0">
+          <span class="dot w-1.5 h-1.5 rounded-full bg-[#e6dcff]/60"></span>
+          <span>Asphodel</span>
+        </button>
+        <button class="ctrl-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-mono-tech text-white/60 hover:text-white" data-focus="1">
+          <span class="dot w-1.5 h-1.5 rounded-full bg-[#ff9914]/70"></span>
+          <span>Aztec Marigold</span>
+        </button>
+        <button class="ctrl-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-mono-tech text-white/60 hover:text-white" data-focus="2">
+          <span class="dot w-1.5 h-1.5 rounded-full bg-[#ff2438]/70"></span>
+          <span>Red Spider Lily</span>
+        </button>
+      </nav>
+
+      <div class="h-4 w-px bg-white/10 mx-0.5 shrink-0"></div>
+
+      <!-- Visual Toggles -->
+      <div class="flex items-center gap-0.5 shrink-0">
+        <button id="btn-bloom" title="Replay Blooming Animation (Shortcut: B)" class="ctrl-btn px-2.5 py-1.5 rounded-full text-[11px] font-mono-tech text-white/75 hover:text-white flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3c2.2 3.2 2.2 6.8 0 10-2.2-3.2-2.2-6.8 0-10z" />
+            <path d="M12 13c3.5-2 7-1.5 9.5 1-3.2 1.8-6.5 1.5-9.5-1z" />
+            <path d="M12 13c-3.5-2-7-1.5-9.5 1 3.2 1.8 6.5 1.5 9.5-1z" />
+            <line x1="12" y1="13" x2="12" y2="21" />
+          </svg>
+          <span id="label-bloom" class="hidden sm:inline">Bloom</span>
+        </button>
+
+        <button id="btn-web" title="Toggle Spectral Web Threads" class="ctrl-btn active px-2.5 py-1.5 rounded-full text-[11px] font-mono-tech text-white/70 hover:text-white flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6" /><line x1="6" y1="12" x2="18" y2="12" /><line x1="2" y1="18" x2="22" y2="18" />
+          </svg>
+          <span class="hidden sm:inline">Lines</span>
+        </button>
+
+        <button id="btn-spin" title="Toggle Auto-Rotation" class="ctrl-btn active px-2.5 py-1.5 rounded-full text-[11px] font-mono-tech text-white/70 hover:text-white flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" />
+          </svg>
+          <span class="hidden md:inline">Spin</span>
+        </button>
+
+        <button id="btn-hideui" title="Hide UI (Shortcut: H)" class="p-1.5 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+            <line x1="1" y1="1" x2="23" y2="23" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Restore UI Button -->
+  <button id="btn-showui" title="Show Controls (H)" class="fixed bottom-5 right-5 z-30 glass-bar p-2.5 rounded-full text-white/55 hover:text-white transition-all opacity-0 pointer-events-none">
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  </button>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. DETERMINISTIC PRNG & VECTOR MATH HELPERS
+    // =========================================================================
+    const TAU = Math.PI * 2;
+    let _seed = 20261110;
+    function rand() {
+      _seed = (_seed * 1664525 + 1013904223) >>> 0;
+      return _seed / 4294967296;
+    }
+    const rnd    = (a, b) => a + rand() * (b - a);
+    const clamp  = (x, a, b) => (x < a ? a : x > b ? b : x);
+    const smooth = (a, b, x) => {
+      const t = clamp((x - a) / (b - a), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const mix    = (a, b, t) => a + (b - a) * t;
+    const mix3   = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const dot3   = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const cross3 = (a, b) => [
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      a[0] * b[1] - a[1] * b[0]
+    ];
+    const norm3  = (v) => {
+      const l = Math.hypot(v[0], v[1], v[2]) || 1;
+      return [v[0] / l, v[1] / l, v[2] / l];
+    };
+    const LIGHT  = norm3([-0.35, 0.55, 0.75]);
+
+    function createFrame(center, axis) {
+      const Z = norm3(axis);
+      let X = cross3([0, 1, 0], Z);
+      if (Math.hypot(X[0], X[1], X[2]) < 1e-3) X = [1, 0, 0];
+      else X = norm3(X);
+      const Y = cross3(Z, X);
+      return {
+        pt: (x, y, z) => [
+          center[0] + X[0] * x + Y[0] * y + Z[0] * z,
+          center[1] + X[1] * x + Y[1] * y + Z[1] * z,
+          center[2] + X[2] * x + Y[2] * y + Z[2] * z
+        ],
+        dir: (x, y, z) => norm3([
+          X[0] * x + Y[0] * y + Z[0] * z,
+          X[1] * x + Y[1] * y + Z[1] * z,
+          X[2] * x + Y[2] * y + Z[2] * z
+        ])
+      };
+    }
+
+    // =========================================================================
+    // 2. POINT, HAIR & HORIZONTAL-WEB ACCUMULATORS (WITH BLOOM MORPH TARGETS)
+    //    flowerId: 0 = Asphodel, 1 = Aztec Marigold, 2 = Red Spider Lily, 3 = Stem
+    // =========================================================================
+    const ptsPos   = [];
+    const ptsBud   = [];
+    const ptsCol   = [];
+    const ptsMeta  = []; // [size, seed, flowerId]
+    const ptsBloom = []; // [unfurlDelay, unfurlDur, appearDelay]
+
+    const hairPos   = [];
+    const hairBud   = [];
+    const hairCol   = [];
+    const hairMeta  = []; // [tipFactor (0=root, 1=tip), seed, flowerId]
+    const hairBloom = []; // [unfurlDelay, unfurlDur, appearDelay]
+
+    // Sampled anchor points used to weave horizontal ghostly CONN threads across the bouquet
+    const connAnchors = [];
+
+    function addPoint(p, col, size, flowerId, recordConnProb = 0.0, budP = null, unfurlDelay = 0.2, unfurlDur = 0.35, appearDelay = 0.0) {
+      const bp = budP || p;
+      ptsPos.push(p[0], p[1], p[2]);
+      ptsBud.push(bp[0], bp[1], bp[2]);
+      ptsCol.push(col[0], col[1], col[2]);
+      ptsMeta.push(size, rand(), flowerId);
+      ptsBloom.push(unfurlDelay, unfurlDur, appearDelay);
+      if (recordConnProb > 0 && rand() < recordConnProb) {
+        connAnchors.push({ p, budP: bp, flowerId, bloom: [unfurlDelay, unfurlDur, appearDelay] });
+      }
+    }
+
+    function addHair(p0, dir, len, colRoot, colTip, flowerId, budP0 = null, budDir = null, budLen = null, unfurlDelay = 0.25, unfurlDur = 0.35, appearDelay = 0.05) {
+      const s = rand();
+      const p1 = [
+        p0[0] + dir[0] * len,
+        p0[1] + dir[1] * len,
+        p0[2] + dir[2] * len
+      ];
+      const bp0 = budP0 || p0;
+      const bd = budDir || dir;
+      const bl = budLen !== null ? budLen : len * 0.35;
+      const bp1 = [
+        bp0[0] + bd[0] * bl,
+        bp0[1] + bd[1] * bl,
+        bp0[2] + bd[2] * bl
+      ];
+      hairPos.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2]);
+      hairBud.push(bp0[0], bp0[1], bp0[2], bp1[0], bp1[1], bp1[2]);
+      hairCol.push(colRoot[0], colRoot[1], colRoot[2], colTip[0], colTip[1], colTip[2]);
+      hairMeta.push(0.0, s, flowerId, 1.0, s, flowerId);
+      hairBloom.push(unfurlDelay, unfurlDur, appearDelay, unfurlDelay, unfurlDur, appearDelay);
+    }
+
+    // =========================================================================
+    // 3. SHARED STEMS, FORK NODE & BOTANICAL FILAMENTS
+    // =========================================================================
+    function buildStem(points, rBase, rTip, colBase, colTip, flowerId, count, tStart = 0.0, tEnd = 0.24) {
+      const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+      for (let i = 0; i < count; i++) {
+        const t = rand();
+        const pt = curve.getPoint(t);
+        const tang = curve.getTangent(t);
+        const f = createFrame([pt.x, pt.y, pt.z], [tang.x, tang.y, tang.z]);
+        const ang = rand() * TAU;
+        const rad = mix(rBase, rTip, t) * Math.sqrt(rnd(0.55, 1.0));
+        const p = f.pt(Math.cos(ang) * rad, Math.sin(ang) * rad, 0);
+
+        // Pull bud origin slightly back along the stem curve so it grows smoothly upward
+        const prevPt = curve.getPoint(Math.max(0, t - 0.12));
+        const bp = [prevPt.x, prevPt.y, prevPt.z];
+        const uDelay = mix(tStart, tEnd, t);
+        const aDelay = Math.max(0.0, uDelay - 0.03);
+
+        const n = f.dir(Math.cos(ang), Math.sin(ang), 0);
+        const ndl = clamp(dot3(n, LIGHT) * 0.5 + 0.5, 0.25, 1.0);
+        const c = mix3(colBase, colTip, t).map(v => v * ndl);
+        addPoint(p, c, rnd(1.5, 2.5), flowerId, 0.015, bp, uDelay, 0.14, aDelay);
+        if (rand() < 0.08) {
+          addHair(p, n, rnd(0.06, 0.14), [0.55, 0.68, 0.62], [0.85, 0.92, 0.95], flowerId, bp, n, 0.02, uDelay + 0.04, 0.14, aDelay + 0.03);
+        }
+      }
+    }
+
+    // Botanical sheathing bract collar wrapping the central fork where the 3 branches separate
+    function buildStemForkNode(origin, flowerId) {
+      // Sculpted thickened stem node
+      for (let i = 0; i < 320; i++) {
+        const u = rnd(-1, 1);
+        const a = rand() * TAU;
+        const rad = (0.105 + Math.cos(u * Math.PI * 0.5) * 0.045) * Math.sqrt(rnd(0.5, 1.0));
+        const p = [origin[0] + Math.cos(a) * rad, origin[1] + u * 0.22, origin[2] + Math.sin(a) * rad];
+        const bp = [origin[0], origin[1] - 0.28, origin[2]];
+        const col = mix3([0.12, 0.26, 0.18], [0.30, 0.48, 0.36], (u + 1) * 0.5);
+        addPoint(p, col, rnd(1.5, 2.4), flowerId, 0.01, bp, 0.19, 0.12, 0.16);
+      }
+      // Two small pointed emerald-silver stipule bracts hugging the 3-way fork
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 240; i++) {
+          const u = Math.pow(rand(), 0.85);
+          const v = rnd(-1, 1);
+          const w = Math.sin(Math.pow(u, 0.7) * Math.PI) * 0.11;
+          const p = [
+            origin[0] + side * (0.07 + u * 0.42),
+            origin[1] - 0.10 + u * 0.38 - Math.pow(u, 2.0) * 0.12,
+            origin[2] + 0.06 + v * w
+          ];
+          const bp = [origin[0] + side * 0.05, origin[1] - 0.08 + u * 0.16, origin[2] + 0.04];
+          const col = mix3([0.14, 0.30, 0.20], [0.42, 0.58, 0.46], u);
+          addPoint(p, col, rnd(1.4, 2.1), flowerId, 0.0, bp, 0.21 + u * 0.08, 0.16, 0.18);
+          if (Math.abs(v) > 0.78 && rand() < 0.18) {
+            addHair(p, norm3([side * 0.5, 0.7, 0.4]), rnd(0.05, 0.11), [0.58, 0.74, 0.66], [0.92, 0.98, 0.98], flowerId, bp, [0, 1, 0], 0.02, 0.24, 0.16, 0.20);
+          }
+        }
+      }
+    }
+
+    // Graceful arching basal leaf growing off the lower unified stem
+    function buildStemLeaf(origin, sideSign, length, maxW, flowerId) {
+      for (let i = 0; i < 620; i++) {
+        const u = Math.pow(rand(), 0.85);
+        const rv = rand();
+        const v = (rv < 0.22 ? (rand() < 0.5 ? rnd(-1, -0.78) : rnd(0.78, 1)) : rnd(-1, 1));
+        const w = Math.sin(Math.pow(u, 0.65) * Math.PI) * maxW;
+        const x = origin[0] + sideSign * (0.08 + Math.pow(u, 0.88) * length);
+        const y = origin[1] + Math.sin(u * Math.PI * 0.72) * 1.15 - Math.pow(u, 2.1) * 0.45 + v * w * 0.35;
+        const z = origin[2] + Math.sin(u * Math.PI) * 0.28 * sideSign + v * w * 0.92;
+        const p = [x, y, z];
+        // Folded upright snugly against the stem before unfurling
+        const bp = [
+          origin[0] + sideSign * (0.06 + u * 0.22),
+          origin[1] + u * length * 0.52,
+          origin[2] + v * w * 0.22
+        ];
+        const shade = 0.65 + 0.35 * (1.0 - Math.abs(v));
+        const col = mix3([0.08, 0.19, 0.14], [0.28, 0.46, 0.36], u).map(c => c * shade);
+        addPoint(p, col, rnd(1.4, 2.2), flowerId, Math.abs(v) > 0.78 ? 0.02 : 0.0, bp, 0.10 + u * 0.12, 0.26, 0.06);
+        if (Math.abs(v) > 0.82 && rand() < 0.16) {
+          addHair(p, norm3([sideSign * 0.4, 0.65, Math.sign(v || 1) * 0.55]), rnd(0.06, 0.15), [0.52, 0.68, 0.60], [0.9, 0.96, 0.96], flowerId, bp, [0, 1, 0], 0.02, 0.16 + u * 0.10, 0.24, 0.10);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 4. FLOWER 1: RED SPIDER LILY (LYCORIS RADIATA / HIGANBANA) — flowerId = 2
+    //    Clean radiant umbel center + luminous ruby-gold chalice + 36 non-colliding
+    //    recurved crimson ribbon tepals + sweeping golden-anthered arachnid stamens
+    // =========================================================================
+    function buildRedSpiderLily(center, axis, scale = 1.0) {
+      const frame = createFrame(center, axis);
+      const APPEAR = 0.27;
+
+      // 4A. Central Umbel Receptacle, Papery Spathe & Luminous Ruby-Gold Heart (Fixes the middle!)
+      // Deep emerald-crimson receptacle cup & papery spathe beneath the crown
+      for (let i = 0; i < 520; i++) {
+        const u = rand();
+        const a = rand() * TAU;
+        const r = mix(0.07, 0.34, Math.pow(u, 0.72)) * scale;
+        const z = mix(-0.34, 0.08, u) * scale;
+        const p = frame.pt(Math.cos(a) * r, Math.sin(a) * r, z);
+        const bp = frame.pt(Math.cos(a) * r * 0.65, Math.sin(a) * r * 0.65, z * 0.85);
+        const col = mix3([0.14, 0.26, 0.18], [0.52, 0.06, 0.10], smooth(0.35, 1.0, u));
+        addPoint(p, col, rnd(1.5, 2.4), 2, 0.01, bp, 0.30, 0.20, APPEAR);
+      }
+
+      // Luminous Ruby-Crimson Central Heart & 6 Subtle Floret Ovary Nodes (clean, glowing center)
+      for (let i = 0; i < 680; i++) {
+        const rFrac = Math.pow(rand(), 0.62);
+        const a = rand() * TAU;
+        const r = rFrac * 0.36 * scale;
+        const z = (0.14 + Math.cos(rFrac * Math.PI * 0.5) * 0.14 + Math.sin(a * 6.0) * 0.03) * scale;
+        const p = frame.pt(Math.cos(a) * r, Math.sin(a) * r, z);
+        const bp = frame.pt(Math.cos(a) * r * 0.45, Math.sin(a) * r * 0.45, (0.08 + rFrac * 0.16) * scale);
+        const coreCol = mix3([1.0, 0.58, 0.22], [0.85, 0.06, 0.14], smooth(0.08, 0.92, rFrac));
+        addPoint(p, coreCol, rnd(1.7, 2.7), 2, 0.0, bp, 0.34, 0.24, APPEAR + 0.02);
+      }
+
+      // 4B. 30 Cleanly Radiating Recurved Ribbon Tepals (3 structured rings, zero center collisions!)
+      const tepalRings = [
+        // Inner upright-arching crown ring (framing the luminous central heart)
+        { count: 8,  baseR: 0.20, lenMin: 1.55, lenMax: 1.82, maxW: 0.16, archUp: 0.64, curl: 1.15, zLift: 0.12, delayBase: 0.50 },
+        // Mid primary spider-lily flame ring
+        { count: 12, baseR: 0.26, lenMin: 1.85, lenMax: 2.22, maxW: 0.20, archUp: 0.48, curl: 1.48, zLift: 0.05, delayBase: 0.42 },
+        // Outer dramatic backward-curling halo ring
+        { count: 12, baseR: 0.30, lenMin: 1.75, lenMax: 2.15, maxW: 0.21, archUp: 0.30, curl: 1.78, zLift: -0.02, delayBase: 0.35 }
+      ];
+
+      let globalTp = 0;
+      for (const ring of tepalRings) {
+        for (let k = 0; k < ring.count; k++) {
+          globalTp++;
+          const az = (k / ring.count) * TAU + (ring.baseR * 3.1) + rnd(-0.07, 0.07);
+          const length = rnd(ring.lenMin, ring.lenMax) * scale;
+          const maxW = ring.maxW * rnd(0.9, 1.12) * scale;
+          const curlStrength = ring.curl * rnd(0.92, 1.08);
+          const ruffleFreq = rnd(10.0, 14.0);
+          const ca = Math.cos(az), sa = Math.sin(az);
+          const petalDelay = ring.delayBase + rnd(0.0, 0.09);
+
+          const ptsPerPetal = 620;
+          for (let i = 0; i < ptsPerPetal; i++) {
+            const u = Math.pow(rand(), 0.90);
+            const rv = rand();
+            const v = (rv < 0.22 ? (rand() < 0.5 ? rnd(-1, -0.78) : rnd(0.78, 1)) : rnd(-1, 1));
+
+            // Open: gracefully sweeps outward from central ring and curls dramatically back at tip
+            const archR = (ring.baseR * scale) + (Math.pow(u, 0.84) * 1.02 - Math.pow(Math.max(0, u - 0.56), 2.1) * curlStrength * 0.58) * length;
+            const archZ = (ring.zLift * scale) + (Math.sin(u * Math.PI * 0.78) * ring.archUp - Math.pow(u, 2.25) * 0.82 * curlStrength) * length;
+
+            const widthProfile = Math.sin(Math.pow(u, 0.62) * Math.PI) * maxW;
+            const ruffle = Math.sin(u * ruffleFreq + globalTp * 1.7) * 0.055 * scale * Math.abs(v) * smooth(0.15, 0.85, u);
+            const cup = (1.0 - v * v) * 0.045 * scale;
+
+            const lx = ca * archR - sa * (v * widthProfile);
+            const ly = sa * archR + ca * (v * widthProfile);
+            const lz = archZ + ruffle + cup;
+            const p = frame.pt(lx, ly, lz);
+
+            // Closed Bud: tightly furled upright spindle around the blossom axis
+            const budTwist = az + u * 0.45;
+            const bca = Math.cos(budTwist), bsa = Math.sin(budTwist);
+            const budR = (0.06 + Math.sin(Math.pow(u, 0.75) * Math.PI) * 0.24 * (0.75 + ring.baseR)) * scale;
+            const budZ = (0.06 + u * length * 0.76) * scale;
+            const bp = frame.pt(bca * budR - bsa * (v * widthProfile * 0.36), bsa * budR + bca * (v * widthProfile * 0.36), budZ);
+
+            const n = frame.dir(ca * (0.35 - u * 0.7) - sa * v * 0.4, sa * (0.35 - u * 0.7) + ca * v * 0.4, 0.82 - u * 0.5);
+            const shade = clamp(dot3(n, LIGHT) * 0.55 + 0.55, 0.30, 1.15);
+
+            const deepRed   = [0.42, 0.02, 0.06];
+            const vividRed  = [0.94, 0.08, 0.16];
+            const glowCoral = [1.0, 0.28, 0.28];
+
+            let col = u < 0.42
+              ? mix3(deepRed, vividRed, u / 0.42)
+              : mix3(vividRed, glowCoral, (u - 0.42) / 0.58);
+
+            const ridge = 0.86 + 0.18 * Math.cos(v * Math.PI * 3.0);
+            const spot = (u > 0.18 && u < 0.82 && Math.sin(u * 42.0 + v * 17.0 + globalTp) > 0.86) ? 0.24 : 1.0;
+            const edgeBright = smooth(0.76, 1.0, Math.abs(v)) * 0.28;
+            col = [
+              clamp((col[0] * ridge * shade + edgeBright) * spot, 0, 1.15),
+              clamp((col[1] * ridge * shade + edgeBright * 0.65) * spot, 0, 1.0),
+              clamp((col[2] * ridge * shade + edgeBright * 0.72) * spot, 0, 1.0)
+            ];
+
+            addPoint(p, col, rnd(1.5, 2.7), 2, Math.abs(v) > 0.75 ? 0.055 : 0.014, bp, petalDelay + u * 0.08, 0.36, APPEAR);
+
+            const isEdge = Math.abs(v) > 0.80 || u > 0.86;
+            if (isEdge && rand() < 0.24) {
+              const outDir = frame.dir(
+                -sa * Math.sign(v || 1) * 0.85 + ca * (u > 0.85 ? 0.6 : 0.15) + rnd(-0.2, 0.2),
+                ca * Math.sign(v || 1) * 0.85 + sa * (u > 0.85 ? 0.6 : 0.15) + rnd(-0.2, 0.2),
+                0.35 + rnd(-0.25, 0.25)
+              );
+              const budDir = frame.dir(bca * 0.2, bsa * 0.2, 0.95);
+              addHair(p, outDir, rnd(0.09, 0.24) * scale, [0.95, 0.72, 0.78], [1.0, 0.96, 0.98], 2, bp, budDir, 0.03 * scale, petalDelay + 0.10, 0.34, APPEAR + 0.06);
+            }
+          }
+        }
+      }
+
+      // 4C. 28 Ultra-Long Sweeping Spider-Lily Stamens + 6 Central Pistils radiating cleanly from the heart
+      for (let st = 0; st < 34; st++) {
+        const isPistil = st >= 28;
+        const sAz = isPistil ? ((st - 28) / 6) * TAU + 0.3 : (st / 28) * TAU + rnd(-0.08, 0.08);
+        const sLen = (isPistil ? rnd(2.25, 2.65) : rnd(1.95, 2.75)) * scale;
+        const spread = (isPistil ? rnd(0.45, 0.78) : rnd(0.88, 1.65)) * scale;
+        const ca = Math.cos(sAz), sa = Math.sin(sAz);
+        const stDelay = 0.52 + (st % 7) * 0.025;
+
+        let tipP = center;
+        let budTipP = center;
+        for (let k = 0; k < 68; k++) {
+          const t = k / 67;
+          // Graceful sweeping arch outward from central heart, then hooking upward at the tip
+          const r = (0.08 + Math.pow(t, 1.15) * spread) + Math.sin(t * Math.PI) * 0.16 * scale;
+          const z = (0.18 + t * sLen * 0.72 + Math.pow(t, 2.6) * 0.62 * scale);
+          const p = frame.pt(ca * r, sa * r, z);
+
+          const bR = (0.04 + t * 0.14) * scale;
+          const bZ = (0.14 + t * sLen * 0.56) * scale;
+          const bp = frame.pt(ca * bR, sa * bR, bZ);
+
+          if (k === 67) { tipP = p; budTipP = bp; }
+          const col = isPistil
+            ? mix3([0.85, 0.14, 0.22], [1.0, 0.65, 0.58], t)
+            : mix3([0.82, 0.08, 0.16], [1.0, 0.48, 0.36], t);
+          addPoint(p, col, rnd(1.45, 2.25), 2, t > 0.72 ? 0.028 : 0.0, bp, stDelay + t * 0.08, 0.34, APPEAR + 0.06);
+        }
+
+        // Crisp glowing golden-amber pollen anther (or delicate crimson-gold stigma) at tip
+        const antherCount = isPistil ? 24 : 38;
+        for (let a = 0; a < antherCount; a++) {
+          const ang = rand() * TAU;
+          const u = rnd(-1, 1);
+          const off = [
+            Math.cos(ang) * 0.042 * scale + rnd(-0.015, 0.015),
+            Math.sin(ang) * 0.042 * scale + u * 0.075 * scale,
+            rnd(-0.035, 0.035) * scale
+          ];
+          const antherP = [tipP[0] + off[0], tipP[1] + off[1], tipP[2] + off[2]];
+          const antherBP = [budTipP[0] + off[0] * 0.4, budTipP[1] + off[1] * 0.4, budTipP[2] + off[2] * 0.4];
+          const tipCol = isPistil
+            ? mix3([1.0, 0.42, 0.48], [1.0, 0.90, 0.78], rand())
+            : mix3([1.0, 0.76, 0.10], [1.0, 0.98, 0.68], rand());
+          addPoint(antherP, tipCol, rnd(2.0, 3.2), 2, 0.015, antherBP, stDelay + 0.10, 0.32, APPEAR + 0.08);
+          if (a < 5) {
+            const hDir = norm3([rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)]);
+            addHair(antherP, hDir, rnd(0.06, 0.13) * scale, [1.0, 0.9, 0.45], [1.0, 0.98, 0.85], 2, antherBP, hDir, 0.02 * scale, stDelay + 0.14, 0.30, APPEAR + 0.10);
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. FLOWER 2: AZTEC MARIGOLD (TAGETES ERECTA / CEMPASÚCHIL) — flowerId = 1
+    //    Dense velvety swirling central rosette + Fibonacci ruffled golden-tangerine dome
+    // =========================================================================
+    function buildAztecMarigold(center, axis, scale = 1.0, petalCount = 155) {
+      const frame = createFrame(center, axis);
+      const GOLDEN_ANGLE = 2.399963229728653;
+      const APPEAR = 0.25;
+
+      // 5A. Tightly Curled Velvety Central Rosette Heart (Fixes the hollow/spiky middle!)
+      const coreFlorets = 52;
+      for (let cIdx = 0; cIdx < coreFlorets; cIdx++) {
+        const cFrac = cIdx / (coreFlorets - 1);
+        const az = cIdx * GOLDEN_ANGLE;
+        const ca = Math.cos(az), sa = Math.sin(az);
+        const coreR = Math.pow(cFrac, 0.65) * 0.34 * scale;
+        const coreZ = (0.48 - cFrac * 0.09) * scale;
+        const fLen = mix(0.24, 0.44, cFrac) * scale;
+        const fWid = mix(0.10, 0.19, cFrac) * scale;
+        const openAng = mix(0.10, 0.56, cFrac);
+        const phase = rand() * TAU;
+
+        for (let k = 0; k < 120; k++) {
+          const u = Math.pow(rand(), 0.72);
+          const v = rnd(-1, 1);
+
+          // Inward-cupping accordion-pleated central marigold petals
+          const wShape = Math.pow(u, 0.52) * fWid;
+          const pleat = Math.cos(v * Math.PI * 2.5 + phase) * 0.045 * scale * u;
+          const inwardCup = Math.pow(u, 1.85) * 0.18 * fLen * (1.0 - cFrac * 0.55);
+
+          const rad = Math.max(0.015 * scale, coreR + Math.sin(openAng) * u * fLen - inwardCup);
+          const axZ = coreZ + Math.cos(openAng) * u * fLen + pleat;
+          const p = frame.pt(ca * rad - sa * (v * wShape), sa * rad + ca * (v * wShape), axZ);
+
+          // Closed bud: compact raised golden-orange button core
+          const bRad = Math.max(0.01 * scale, coreR * 0.55 + Math.sin(openAng * 0.35) * u * fLen * 0.55);
+          const bAxZ = (0.28 + u * fLen * 0.52) * scale;
+          const bp = frame.pt(ca * bRad - sa * (v * wShape * 0.55), sa * bRad + ca * (v * wShape * 0.55), bAxZ);
+
+          // Deep warm burnt-cinnamon crevices -> blazing radiant marigold-gold crests
+          const deepCrease = [0.64, 0.16, 0.01];
+          const fieryOrg   = [0.98, 0.44, 0.03];
+          const sunGold    = [1.0, 0.86, 0.24];
+          let col = u < 0.45
+            ? mix3(deepCrease, fieryOrg, u / 0.45)
+            : mix3(fieryOrg, sunGold, (u - 0.45) / 0.55);
+
+          const depthAO = mix(0.55, 1.15, smooth(0.05, 0.90, u));
+          col = [clamp(col[0] * depthAO, 0, 1.18), clamp(col[1] * depthAO, 0, 1.12), clamp(col[2] * depthAO, 0, 1.0)];
+
+          // Center opens last in a hypnotic Fibonacci bloom wave
+          const uDelay = 0.56 + (1.0 - cFrac) * 0.14;
+          addPoint(p, col, rnd(1.5, 2.5), 1, u > 0.88 ? 0.015 : 0.0, bp, uDelay, 0.28, APPEAR);
+
+          if (u > 0.86 && rand() < 0.12) {
+            const hDir = frame.dir(ca * 0.45 + rnd(-0.2, 0.2), sa * 0.45 + rnd(-0.2, 0.2), 0.88);
+            addHair(p, hDir, rnd(0.06, 0.14) * scale, [1.0, 0.88, 0.46], [1.0, 0.98, 0.90], 1, bp, [0, 0, 1], 0.02 * scale, uDelay + 0.08, 0.26, APPEAR + 0.05);
+          }
+        }
+      }
+
+      // 5B. Mid & Outer Fibonacci Dome of Deeply Ruffled Fluted Petals
+      for (let idx = 0; idx < petalCount; idx++) {
+        const frac = idx / (petalCount - 1); // 0 = inner halo around rosette, 1 = broad outer skirt
+        const az = (idx + coreFlorets) * GOLDEN_ANGLE + rnd(-0.07, 0.07);
+        const ca = Math.cos(az), sa = Math.sin(az);
+
+        const openAngle = mix(0.42, 1.94, Math.pow(frac, 0.84));
+        const baseR = mix(0.18, 0.48, Math.pow(frac, 0.78)) * scale;
+        const baseZ = (1.0 - Math.pow(frac, 1.32)) * 0.36 * scale;
+        const pLen = mix(0.52, 1.22, Math.pow(frac, 0.66)) * scale;
+        const pWid = mix(0.18, 0.38, Math.pow(frac, 0.75)) * scale;
+
+        const ptsOnPetal = Math.round(mix(145, 255, frac));
+        const rufflePhase = rand() * TAU;
+
+        // Outer petals unfurl first (delay ≈ 0.34), rolling inward toward the rosette (delay ≈ 0.58)
+        const petalDelay = mix(0.58, 0.33, Math.pow(frac, 0.85)) + rnd(0.0, 0.04);
+
+        for (let k = 0; k < ptsOnPetal; k++) {
+          const u = Math.pow(rand(), 0.72);
+          const v = rnd(-1, 1);
+
+          const widthShape = Math.pow(u, 0.55) * (1.0 - 0.14 * Math.pow(u, 3.0)) * pWid;
+          const flute = Math.cos(v * Math.PI * 2.5 + rufflePhase) * 0.075 * scale * u;
+          const tipScallop = Math.sin(v * Math.PI * 3.5) * 0.06 * scale * Math.pow(u, 2.0);
+          const cupCurl = -Math.pow(u, 1.9) * (0.26 - frac * 0.44) * pLen;
+
+          const radialDist = baseR + Math.sin(openAngle) * (u * pLen + tipScallop) + Math.cos(openAngle) * (flute + cupCurl);
+          const axialZ     = baseZ + Math.cos(openAngle) * (u * pLen + tipScallop) - Math.sin(openAngle) * (flute + cupCurl);
+
+          const lx = ca * radialDist - sa * (v * widthShape);
+          const ly = sa * radialDist + ca * (v * widthShape);
+          const lz = axialZ;
+          const p = frame.pt(lx, ly, lz);
+
+          // Closed Marigold Bud: petals cupped tightly upward around the calyx
+          const budOpen = mix(0.14, 0.54, frac);
+          const bRad = baseR * 0.62 + Math.sin(budOpen) * (u * pLen * 0.62) - Math.pow(u, 2.0) * 0.14 * scale;
+          const bAxZ = baseZ * 0.55 + Math.cos(budOpen) * (u * pLen * 0.68);
+          const bp = frame.pt(ca * bRad - sa * (v * widthShape * 0.52), sa * bRad + ca * (v * widthShape * 0.52), bAxZ);
+
+          const n = frame.dir(
+            ca * Math.cos(openAngle) - sa * Math.sin(v * Math.PI * 2.5) * 0.5,
+            sa * Math.cos(openAngle) + ca * Math.sin(v * Math.PI * 2.5) * 0.5,
+            Math.sin(openAngle) * 0.6 + 0.5
+          );
+          const ndl = clamp(dot3(n, LIGHT) * 0.55 + 0.58, 0.28, 1.18);
+
+          const deepRust   = [0.58, 0.11, 0.01];
+          const burntOrg   = [0.96, 0.34, 0.02];
+          const saffron    = [1.0, 0.66, 0.04];
+          const brightGold = [1.0, 0.89, 0.30];
+
+          const depthAO = mix(0.45, 1.08, smooth(0.05, 0.92, u));
+          let col;
+          if (u < 0.42) col = mix3(deepRust, burntOrg, u / 0.42);
+          else if (u < 0.80) col = mix3(burntOrg, saffron, (u - 0.42) / 0.38);
+          else col = mix3(saffron, brightGold, (u - 0.80) / 0.20);
+
+          if (frac < 0.25) col = mix3(col, saffron, 0.35);
+
+          col = [
+            clamp(col[0] * ndl * depthAO, 0, 1.15),
+            clamp(col[1] * ndl * depthAO, 0, 1.1),
+            clamp(col[2] * ndl * depthAO, 0, 1.0)
+          ];
+
+          const isOuterCrest = u > 0.84;
+          addPoint(p, col, rnd(1.5, 2.65), 1, (isOuterCrest && frac > 0.35) ? 0.032 : 0.008, bp, petalDelay + u * 0.06, 0.34, APPEAR);
+
+          if (isOuterCrest && frac > 0.25 && rand() < (frac > 0.68 ? 0.22 : 0.11)) {
+            const outDir = frame.dir(
+              ca * Math.sin(openAngle) * 0.9 + rnd(-0.25, 0.25),
+              sa * Math.sin(openAngle) * 0.9 + rnd(-0.25, 0.25),
+              Math.cos(openAngle) * 0.7 + 0.3 + rnd(-0.2, 0.2)
+            );
+            const bDir = frame.dir(ca * 0.25, sa * 0.25, 0.95);
+            addHair(p, outDir, rnd(0.08, 0.22) * scale, [1.0, 0.84, 0.48], [1.0, 0.97, 0.92], 1, bp, bDir, 0.03 * scale, petalDelay + 0.10, 0.32, APPEAR + 0.05);
+          }
+        }
+      }
+
+      // Dark textured emerald-olive involucre cup (calyx) beneath the marigold head
+      for (let i = 0; i < 420; i++) {
+        const u = rand();
+        const a = rand() * TAU;
+        const r = mix(0.16, 0.62, Math.pow(u, 0.75)) * scale;
+        const z = -0.05 * scale - (1.0 - u) * 0.45 * scale;
+        const p = frame.pt(Math.cos(a) * r, Math.sin(a) * r, z);
+        const bp = frame.pt(Math.cos(a) * r * 0.72, Math.sin(a) * r * 0.72, z);
+        const col = mix3([0.08, 0.22, 0.10], [0.22, 0.46, 0.20], u);
+        addPoint(p, col, rnd(1.6, 2.4), 1, 0.01, bp, 0.28, 0.22, APPEAR - 0.02);
+      }
+    }
+
+    // =========================================================================
+    // 6. FLOWER 3: ASPHODEL (ASPHODELUS — GREEK UNDERWORLD SPIRE) — flowerId = 0
+    //    Tall graceful raceme of starry 6-petaled moonlit-ivory blossoms with
+    //    sculpted central jade-ivory ovary, glowing pistil, plum midribs & amber anthers
+    // =========================================================================
+    function buildAsphodelBlossom(center, axis, scale = 1.0, openFactor = 1.0, bloomDelay = 0.40, appearDelay = 0.26) {
+      const frame = createFrame(center, axis);
+
+      // 6A. Sculpted Central Superior Ovary & Style/Stigma (Fixes the empty middle of each star!)
+      if (openFactor > 0.35) {
+        // Luminous pale jade-ivory central ovary sphere
+        for (let i = 0; i < 85; i++) {
+          const theta = rand() * TAU;
+          const phi = Math.acos(rnd(-1, 1));
+          const rad = 0.088 * scale * Math.pow(rand(), 0.35);
+          const p = frame.pt(
+            Math.sin(phi) * Math.cos(theta) * rad,
+            Math.sin(phi) * Math.sin(theta) * rad,
+            (0.08 + Math.cos(phi) * rad * 1.15)
+          );
+          const bp = frame.pt(
+            Math.sin(phi) * Math.cos(theta) * rad * 0.6,
+            Math.sin(phi) * Math.sin(theta) * rad * 0.6,
+            0.06
+          );
+          const col = mix3([0.52, 0.76, 0.56], [0.96, 0.98, 0.88], smooth(-0.08, 0.08, Math.cos(phi) * rad));
+          addPoint(p, col, rnd(1.6, 2.5), 0, 0.0, bp, bloomDelay + 0.02, 0.24, appearDelay);
+        }
+
+        // Slender central pistil style rising smoothly to a pearl-gold 3-lobed stigma
+        const pistilLen = 0.68 * scale * openFactor;
+        for (let k = 0; k < 22; k++) {
+          const t = k / 21;
+          const p = frame.pt(Math.sin(t * Math.PI) * 0.03 * scale, 0, 0.14 * scale + t * pistilLen);
+          const bp = frame.pt(0, 0, 0.10 * scale + t * pistilLen * 0.45);
+          const col = mix3([0.86, 0.94, 0.90], [1.0, 0.92, 0.74], t);
+          addPoint(p, col, rnd(1.4, 2.1), 0, 0.0, bp, bloomDelay + 0.08, 0.28, appearDelay + 0.02);
+        }
+        // Glowing stigma crown
+        for (let g = 0; g < 18; g++) {
+          const a = rand() * TAU;
+          const r = rnd(0, 0.042) * scale;
+          const p = frame.pt(Math.cos(a) * r, Math.sin(a) * r, 0.14 * scale + pistilLen + rnd(-0.02, 0.02) * scale);
+          const bp = frame.pt(0, 0, 0.10 * scale + pistilLen * 0.45);
+          addPoint(p, [1.0, 0.96, 0.82], rnd(1.9, 2.8), 0, 0.0, bp, bloomDelay + 0.12, 0.26, appearDelay + 0.03);
+        }
+      }
+
+      // 6B. 6 Starry Pointed Lanceolate Tepals starting cleanly outside the central ovary rim
+      for (let tp = 0; tp < 6; tp++) {
+        const az = (tp / 6) * TAU + (tp % 2) * 0.04;
+        const ca = Math.cos(az), sa = Math.sin(az);
+        const isInner = tp % 2 === 1;
+        const pLen = (isInner ? 0.92 : 0.98) * scale;
+        const pWid = (isInner ? 0.21 : 0.23) * scale;
+
+        const spreadAngle = mix(0.28, 1.38, openFactor);
+        const budSpread = 0.22; // Tight closed pointed Asphodel bud before bloom!
+        const ptsPerTepal = Math.round(mix(190, 390, openFactor));
+
+        for (let i = 0; i < ptsPerTepal; i++) {
+          const u = Math.pow(rand(), 0.88);
+          const rv = rand();
+          const v = (rv < 0.22 ? (rand() < 0.5 ? rnd(-1, -0.76) : rnd(0.76, 1)) : rnd(-1, 1));
+
+          const widthShape = Math.sin(Math.pow(u, 0.75) * Math.PI) * pWid;
+          const cup = (1.0 - v * v) * 0.065 * scale * Math.sin(u * Math.PI);
+          const reflex = Math.pow(u, 2.2) * 0.14 * scale * openFactor;
+
+          const baseOffset = 0.065 * scale * openFactor;
+          const radial = baseOffset + Math.sin(spreadAngle) * (u * pLen) + Math.cos(spreadAngle) * (cup - reflex);
+          const axial  = Math.cos(spreadAngle) * (u * pLen) - Math.sin(spreadAngle) * (cup - reflex);
+          const p = frame.pt(ca * radial - sa * (v * widthShape), sa * radial + ca * (v * widthShape), axial);
+
+          // Closed pointed bud position
+          const bRad = Math.sin(budSpread) * (u * pLen * 0.82) + Math.cos(budSpread) * (cup * 0.6);
+          const bAx  = Math.cos(budSpread) * (u * pLen * 0.86);
+          const bp = frame.pt(ca * bRad - sa * (v * widthShape * 0.55), sa * bRad + ca * (v * widthShape * 0.55), bAx);
+
+          const n = frame.dir(ca * 0.35 - sa * v * 0.45, sa * 0.35 + ca * v * 0.45, 0.88);
+          const shade = clamp(dot3(n, LIGHT) * 0.42 + 0.66, 0.36, 1.15);
+
+          const midribMask = Math.exp(-Math.pow(v / 0.18, 2.0)) * smooth(0.05, 0.25, u) * smooth(1.0, 0.82, u);
+          const ivoryCol  = [0.90, 0.93, 0.98];
+          const lavenderTint = [0.78, 0.80, 0.96];
+          const midribCol = [0.56, 0.22, 0.38];
+
+          let col = mix3(ivoryCol, lavenderTint, smooth(0.4, 1.0, u) * 0.35);
+          col = mix3(col, midribCol, midribMask * (0.78 + (1.0 - openFactor) * 0.2));
+          col = [
+            clamp(col[0] * shade, 0, 1.15),
+            clamp(col[1] * shade, 0, 1.15),
+            clamp(col[2] * shade, 0, 1.18)
+          ];
+
+          const isRim = Math.abs(v) > 0.78 || u > 0.88;
+          addPoint(p, col, rnd(1.45, 2.45), 0, isRim ? 0.048 : 0.012, bp, bloomDelay + (isInner ? 0.04 : 0.0), 0.30, appearDelay);
+
+          if (isRim && rand() < 0.25) {
+            const outDir = frame.dir(
+              -sa * Math.sign(v || 1) * 0.78 + ca * 0.32 + rnd(-0.18, 0.18),
+              ca * Math.sign(v || 1) * 0.78 + sa * 0.32 + rnd(-0.18, 0.18),
+              0.38 + rnd(-0.2, 0.2)
+            );
+            const bDir = frame.dir(ca * 0.2, sa * 0.2, 0.95);
+            addHair(p, outDir, rnd(0.08, 0.20) * scale, [0.85, 0.88, 1.0], [1.0, 1.0, 1.0], 0, bp, bDir, 0.025 * scale, bloomDelay + 0.08, 0.28, appearDelay + 0.04);
+          }
+        }
+      }
+
+      // 6C. 6 Delicate Curving Stamens with Broadened Ivory Bases & Vivid Amber-Gold Anthers
+      if (openFactor > 0.45) {
+        for (let s = 0; s < 6; s++) {
+          const a = (s / 6) * TAU + 0.52;
+          const ca = Math.cos(a), sa = Math.sin(a);
+          const sLen = 0.66 * scale * openFactor;
+          let tip = center;
+          let budTip = center;
+          for (let k = 0; k < 28; k++) {
+            const t = k / 27;
+            // Broadened base hugging the ovary, gracefully flaring outward toward anther
+            const r = (0.095 + Math.sin(t * Math.PI * 0.72) * 0.24) * scale;
+            const z = (0.08 + t * sLen) * scale;
+            const p = frame.pt(ca * r, sa * r, z);
+            const bp = frame.pt(ca * (0.05 + t * 0.06) * scale, sa * (0.05 + t * 0.06) * scale, (0.06 + t * sLen * 0.55) * scale);
+            if (k === 27) { tip = p; budTip = bp; }
+            const filCol = mix3([0.96, 0.97, 1.0], [0.92, 0.84, 0.78], t);
+            addPoint(p, filCol, rnd(1.35, 2.15), 0, 0.0, bp, bloomDelay + 0.07, 0.28, appearDelay + 0.02);
+          }
+          // Warm glowing ochre-amber anther
+          for (let g = 0; g < 26; g++) {
+            const off = [rnd(-0.04, 0.04) * scale, rnd(-0.04, 0.04) * scale, rnd(-0.04, 0.04) * scale];
+            const ap = [tip[0] + off[0], tip[1] + off[1], tip[2] + off[2]];
+            const abp = [budTip[0] + off[0] * 0.4, budTip[1] + off[1] * 0.4, budTip[2] + off[2] * 0.4];
+            addPoint(ap, mix3([0.98, 0.56, 0.10], [1.0, 0.90, 0.48], rand()), rnd(2.0, 3.0), 0, 0.0, abp, bloomDelay + 0.10, 0.26, appearDelay + 0.03);
+          }
+        }
+      }
+    }
+
+    function buildAsphodelSpire() {
+      // Upper central continuation rising cleanly above the single stem's main fork
+      const spirePts = [
+        [ 0.00, -1.85,  0.00],
+        [-0.04, -0.25, -0.07],
+        [ 0.02,  1.35, -0.04],
+        [ 0.06,  2.90,  0.03],
+        [ 0.10,  4.35,  0.08]
+      ];
+      const curve = new THREE.CatmullRomCurve3(spirePts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+
+      // Slender silvery-sage upper stalk continuing smoothly from the shared stem
+      buildStem(spirePts, 0.072, 0.022, [0.16, 0.28, 0.22], [0.44, 0.52, 0.48], 0, 1650, 0.18, 0.42);
+
+      // 10 radiant open starry blossoms blooming progressively from bottom to top of the spire!
+      const bloomSpecs = [
+        { t: 0.44, az: -0.65, scale: 1.02, open: 1.00 },
+        { t: 0.49, az: 1.95,  scale: 1.04, open: 1.00 },
+        { t: 0.54, az: 0.35,  scale: 1.06, open: 1.00 },
+        { t: 0.59, az: -1.35, scale: 1.00, open: 0.99 },
+        { t: 0.64, az: 1.45,  scale: 0.98, open: 0.98 },
+        { t: 0.69, az: -0.25, scale: 0.95, open: 0.96 },
+        { t: 0.74, az: 2.55,  scale: 0.88, open: 0.92 },
+        { t: 0.79, az: 0.75,  scale: 0.82, open: 0.86 },
+        { t: 0.84, az: -1.15, scale: 0.74, open: 0.76 },
+        { t: 0.88, az: 1.75,  scale: 0.66, open: 0.62 }
+      ];
+
+      // 5 elongated pale-ivory & plum tapering buds crowning the spire tip
+      const budSpecs = [
+        { t: 0.915, az: 1.8, scale: 0.54, open: 0.25 },
+        { t: 0.942, az: -0.4, scale: 0.46, open: 0.16 },
+        { t: 0.966, az: 2.6, scale: 0.40, open: 0.10 },
+        { t: 0.986, az: 0.6, scale: 0.34, open: 0.06 },
+        { t: 1.000, az: 0.0, scale: 0.30, open: 0.02 }
+      ];
+
+      const allSpecs = [...bloomSpecs, ...budSpecs];
+      for (const spec of allSpecs) {
+        const sp = curve.getPoint(spec.t);
+        const pedicelLen = mix(0.16, 0.42, spec.open);
+        const dx = Math.cos(spec.az);
+        const dz = Math.sin(spec.az) * 0.65 + 0.55;
+        const dy = mix(0.75, 0.25, spec.open);
+        const dir = norm3([dx, dy, dz]);
+
+        const headPos = [
+          sp.x + dir[0] * pedicelLen,
+          sp.y + dir[1] * pedicelLen,
+          sp.z + dir[2] * pedicelLen
+        ];
+
+        const appearD = mix(0.24, 0.44, spec.t);
+        const bloomD  = mix(0.36, 0.68, smooth(0.42, 0.95, spec.t));
+
+        buildStem([[sp.x, sp.y, sp.z], headPos], 0.022, 0.015, [0.35, 0.44, 0.42], [0.58, 0.48, 0.54], 0, 48, appearD - 0.02, appearD + 0.06);
+        buildAsphodelBlossom(headPos, dir, spec.scale, spec.open, bloomD, appearD);
+      }
+    }
+
+    // =========================================================================
+    // 7. ASSEMBLE ONE UNIFIED STEM BRANCHING INTO THREE SEPARATED FLOWERS
+    // =========================================================================
+    // 0) Single Unified Main Stem, Fork Collar & Basal Leaves (flowerId = 3)
+    const mainStemPts = [
+      [ 0.00, -4.45,  0.00],
+      [ 0.07, -3.58,  0.04],
+      [-0.03, -2.70,  0.02],
+      [ 0.00, -1.85,  0.00]
+    ];
+    buildStem(mainStemPts, 0.118, 0.082, [0.09, 0.21, 0.14], [0.22, 0.38, 0.28], 3, 1850, 0.0, 0.20);
+    buildStemForkNode([0.00, -1.85, 0.00], 3);
+    buildStemLeaf([ 0.04, -3.45, 0.03], -1, 1.85, 0.24, 3);
+    buildStemLeaf([ 0.05, -3.25, 0.03],  1, 1.70, 0.22, 3);
+
+    // 1) Top-Center Branch: Asphodel Spire (distinct upper crown, flowerId = 0)
+    buildAsphodelSpire();
+
+    // 2) Left Branch: Aztec Marigold / Cempasúchil (widely separated to the left, flowerId = 1)
+    const marigoldPos = [-2.55, -0.15, 0.30];
+    buildStem(
+      [
+        [ 0.00, -1.85, 0.00],
+        [-0.85, -1.42, 0.12],
+        [-1.78, -0.80, 0.24],
+        marigoldPos
+      ],
+      0.072, 0.048,
+      [0.16, 0.30, 0.18], [0.22, 0.40, 0.18],
+      1, 1150, 0.18, 0.30
+    );
+    buildAztecMarigold(marigoldPos, [-0.30, 0.24, 0.92], 1.18, 155);
+
+    // 3) Right Branch: Red Spider Lily / Higanbana (widely separated to the right, flowerId = 2)
+    const lilyPos = [2.75, -0.35, 0.28];
+    buildStem(
+      [
+        [ 0.00, -1.85, 0.00],
+        [ 0.92, -1.52, 0.12],
+        [ 1.92, -0.98, 0.22],
+        lilyPos
+      ],
+      0.072, 0.048,
+      [0.16, 0.30, 0.22], [0.28, 0.38, 0.28],
+      2, 1200, 0.18, 0.31
+    );
+    buildRedSpiderLily(lilyPos, [0.26, 0.22, 0.94], 1.14);
+
+    // 4) Build Signature Horizontal Spectral `CONN` Threads (synchronized with bloom!)
+    const connPos   = [];
+    const connBud   = [];
+    const connMeta  = []; // [uAlongLine (0..1), seed, flowerId]
+    const connBloom = []; // [unfurlDelay, unfurlDur, appearDelay]
+    const yBuckets = new Map();
+    const SLICE_RES = 11.0;
+
+    for (const a of connAnchors) {
+      const key = Math.floor(a.p[1] * SLICE_RES);
+      if (!yBuckets.has(key)) yBuckets.set(key, []);
+      yBuckets.get(key).push(a);
+    }
+
+    const MAX_CONN_LINES = 2650;
+    let connCount = 0;
+
+    for (const [, bucket] of yBuckets) {
+      if (bucket.length < 2) continue;
+      // Shuffle bucket deterministically
+      for (let i = bucket.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        const tmp = bucket[i]; bucket[i] = bucket[j]; bucket[j] = tmp;
+      }
+
+      const maxPerSlice = Math.min(bucket.length, 46);
+      for (let i = 0; i < maxPerSlice && connCount < MAX_CONN_LINES; i++) {
+        const a = bucket[i];
+        let best = null;
+        let bestScore = -1;
+
+        for (let tries = 0; tries < 10; tries++) {
+          const b = bucket[Math.floor(rand() * bucket.length)];
+          if (b === a) continue;
+          const dx = b.p[0] - a.p[0];
+          const dy = b.p[1] - a.p[1];
+          const dz = b.p[2] - a.p[2];
+          const horiz = Math.hypot(dx, dz);
+          if (horiz < 0.42 || horiz > 6.8) continue;
+          if (Math.abs(dy) > 0.14) continue;
+          // Strongly favor cross-flower & stem-to-flower horizontal links
+          const crossBonus = a.flowerId !== b.flowerId ? 2.6 : 0.65;
+          const score = crossBonus * (1.0 - Math.abs(horiz - 2.6) / 5.8);
+          if (score > bestScore) {
+            bestScore = score;
+            best = b;
+          }
+        }
+
+        if (best) {
+          const s = rand();
+          connPos.push(a.p[0], a.p[1], a.p[2], best.p[0], best.p[1], best.p[2]);
+          connBud.push(a.budP[0], a.budP[1], a.budP[2], best.budP[0], best.budP[1], best.budP[2]);
+          connMeta.push(0.0, s, a.flowerId, 1.0, s, best.flowerId);
+          connBloom.push(
+            a.bloom[0], a.bloom[1], a.bloom[2],
+            best.bloom[0], best.bloom[1], best.bloom[2]
+          );
+          connCount++;
+        }
+      }
+    }
+
+    // Update top-left badge with actual geometry counts
+    const totalPoints = ptsPos.length / 3;
+    const totalLines = hairPos.length / 6 + connCount;
+    const badgeEl = document.getElementById('stats-badge');
+    if (badgeEl) {
+      badgeEl.textContent = `${totalPoints.toLocaleString()} pts · ${totalLines.toLocaleString()} lines`;
+    }
+
+    // =========================================================================
+    // 8. THREE.JS SCENE, CAMERA & CUSTOM POINT-LINE SHADERS
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x000000);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+    function getDefaultCamPos() {
+      const aspect = window.innerWidth / window.innerHeight;
+      const z = aspect < 0.72 ? 17.5 : (aspect < 1.1 ? 13.8 : 11.4);
+      return new THREE.Vector3(0.0, 0.40, z);
+    }
+    camera.position.copy(getDefaultCamPos());
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.055;
+    controls.minDistance = 2.6;
+    controls.maxDistance = 26.0;
+    controls.target.set(0.0, 0.20, 0.0);
+
+    const bouquetGroup = new THREE.Group();
+    scene.add(bouquetGroup);
+
+    // Shared Shader Uniforms
+    const sharedUniforms = {
+      uTime:       { value: 0 },
+      uBloom:      { value: 0.0 },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
+      uFocus:      { value: -1.0 },
+      uConnAlpha:  { value: 1.0 }
+    };
+
+    // 8A. Dense Stippled Flower Point Cloud (`PTS`)
+    const ptsGeo = new THREE.BufferGeometry();
+    ptsGeo.setAttribute('position', new THREE.Float32BufferAttribute(ptsPos, 3));
+    ptsGeo.setAttribute('aBudPos',  new THREE.Float32BufferAttribute(ptsBud, 3));
+    ptsGeo.setAttribute('aColor',   new THREE.Float32BufferAttribute(ptsCol, 3));
+    ptsGeo.setAttribute('aMeta',    new THREE.Float32BufferAttribute(ptsMeta, 3));
+    ptsGeo.setAttribute('aBloom',   new THREE.Float32BufferAttribute(ptsBloom, 3));
+
+    const ptsMat = new THREE.ShaderMaterial({
+      uniforms: sharedUniforms,
+      vertexShader: /* glsl */ `
+        precision highp float;
+        attribute vec3 aBudPos;
+        attribute vec3 aColor;
+        attribute vec3 aMeta;  // x: size, y: seed, z: flowerId
+        attribute vec3 aBloom; // x: unfurlDelay, y: unfurlDur, z: appearDelay
+
+        uniform float uTime;
+        uniform float uBloom;
+        uniform float uPixelRatio;
+        uniform float uFocus;
+
+        varying vec3 vColor;
+        varying float vAlpha;
+
+        void main() {
+          float appearT = smoothstep(0.0, 1.0, clamp((uBloom - aBloom.z) / 0.14, 0.0, 1.0));
+          float rawU = clamp((uBloom - aBloom.x) / max(0.05, aBloom.y), 0.0, 1.0);
+          // Smooth botanical cubic ease with subtle organic petal lift during unfurl
+          float easeU = rawU * rawU * (3.0 - 2.0 * rawU);
+          vec3 p = mix(aBudPos, position, easeU);
+
+          // Delicate organic breathing & living botanical breeze anchored at the single stem base
+          float heightFactor = smoothstep(-4.45, 4.35, p.y);
+          p.x += sin(uTime * 0.85 + p.y * 0.65 + aMeta.y * 1.2) * 0.045 * heightFactor;
+          p.z += cos(uTime * 0.72 + p.x * 0.55) * 0.035 * heightFactor;
+
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+
+          bool isSharedStem = aMeta.z > 2.5;
+          float focusMatch = (uFocus < -0.5)
+            ? 1.0
+            : (abs(aMeta.z - uFocus) < 0.25 ? 1.15 : (isSharedStem ? 0.68 : 0.18));
+          float shimmer = 0.86 + 0.14 * sin(uTime * 2.4 + aMeta.y * 6.2831);
+          // Soft luminous glow pulse right as petals burst open
+          float bloomGlow = 1.0 + sin(easeU * 3.14159) * 0.22;
+
+          gl_PointSize = aMeta.x * uPixelRatio * (8.8 / max(1.2, -mv.z))
+            * (uFocus < -0.5 ? 1.0 : (abs(aMeta.z - uFocus) < 0.25 ? 1.08 : 0.85))
+            * mix(0.25, 1.0, appearT);
+          vColor = aColor * shimmer * bloomGlow * (focusMatch > 1.0 ? 1.12 : 1.0);
+          vAlpha = clamp(focusMatch, 0.14, 1.0) * appearT;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          if (d > 0.5) discard;
+          float soft = smoothstep(0.5, 0.14, d);
+          float a = soft * vAlpha;
+          if (a < 0.06) discard;
+          gl_FragColor = vec4(vColor, a);
+        }
+      `,
+      transparent: true,
+      depthWrite: true
+    });
+    bouquetGroup.add(new THREE.Points(ptsGeo, ptsMat));
+
+    // 8B. Frosted Silvery-White Petal Rim Filaments (`HAIR`)
+    const hairGeo = new THREE.BufferGeometry();
+    hairGeo.setAttribute('position', new THREE.Float32BufferAttribute(hairPos, 3));
+    hairGeo.setAttribute('aBudPos',  new THREE.Float32BufferAttribute(hairBud, 3));
+    hairGeo.setAttribute('aColor',   new THREE.Float32BufferAttribute(hairCol, 3));
+    hairGeo.setAttribute('aMeta',    new THREE.Float32BufferAttribute(hairMeta, 3));
+    hairGeo.setAttribute('aBloom',   new THREE.Float32BufferAttribute(hairBloom, 3));
+
+    const hairMat = new THREE.ShaderMaterial({
+      uniforms: sharedUniforms,
+      vertexShader: /* glsl */ `
+        precision highp float;
+        attribute vec3 aBudPos;
+        attribute vec3 aColor;
+        attribute vec3 aMeta;  // x: tip (0=root, 1=tip), y: seed, z: flowerId
+        attribute vec3 aBloom; // x: unfurlDelay, y: unfurlDur, z: appearDelay
+
+        uniform float uTime;
+        uniform float uBloom;
+        uniform float uFocus;
+
+        varying vec3 vColor;
+        varying float vAlpha;
+
+        void main() {
+          float appearT = smoothstep(0.0, 1.0, clamp((uBloom - aBloom.z) / 0.16, 0.0, 1.0));
+          float rawU = clamp((uBloom - aBloom.x) / max(0.05, aBloom.y), 0.0, 1.0);
+          float easeU = rawU * rawU * (3.0 - 2.0 * rawU);
+          vec3 p = mix(aBudPos, position, easeU);
+
+          float heightFactor = smoothstep(-4.45, 4.35, p.y);
+          p.x += sin(uTime * 0.85 + p.y * 0.65 + aMeta.y * 1.2) * 0.045 * heightFactor;
+          p.z += cos(uTime * 0.72 + p.x * 0.55) * 0.035 * heightFactor;
+          // Whisper-light flutter on filament tips
+          p += vec3(
+            sin(uTime * 3.1 + aMeta.y * 12.0),
+            cos(uTime * 2.6 + aMeta.y * 9.0),
+            sin(uTime * 2.2 + aMeta.y * 15.0)
+          ) * 0.018 * aMeta.x * easeU;
+
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+
+          bool isSharedStem = aMeta.z > 2.5;
+          float focusMatch = (uFocus < -0.5)
+            ? 1.0
+            : (abs(aMeta.z - uFocus) < 0.25 ? 1.15 : (isSharedStem ? 0.55 : 0.10));
+          float tipFade = mix(0.62, 0.05, aMeta.x);
+          vColor = aColor;
+          vAlpha = tipFade * focusMatch * appearT * smoothstep(0.05, 0.65, easeU);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          if (vAlpha < 0.005) discard;
+          gl_FragColor = vec4(vColor, vAlpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    bouquetGroup.add(new THREE.LineSegments(hairGeo, hairMat));
+
+    // 8C. Ghostly Horizontal Spectral Web Threads (`CONN`)
+    const connGeo = new THREE.BufferGeometry();
+    connGeo.setAttribute('position', new THREE.Float32BufferAttribute(connPos, 3));
+    connGeo.setAttribute('aBudPos',  new THREE.Float32BufferAttribute(connBud, 3));
+    connGeo.setAttribute('aMeta',    new THREE.Float32BufferAttribute(connMeta, 3));
+    connGeo.setAttribute('aBloom',   new THREE.Float32BufferAttribute(connBloom, 3));
+
+    const connMat = new THREE.ShaderMaterial({
+      uniforms: sharedUniforms,
+      vertexShader: /* glsl */ `
+        precision highp float;
+        attribute vec3 aBudPos;
+        attribute vec3 aMeta;  // x: uAlong (0..1), y: seed, z: flowerId
+        attribute vec3 aBloom; // x: unfurlDelay, y: unfurlDur, z: appearDelay
+
+        uniform float uTime;
+        uniform float uBloom;
+        uniform float uFocus;
+        uniform float uConnAlpha;
+
+        varying float vU;
+        varying float vSeed;
+        varying float vAlpha;
+
+        void main() {
+          float rawU = clamp((uBloom - aBloom.x) / max(0.05, aBloom.y), 0.0, 1.0);
+          float easeU = rawU * rawU * (3.0 - 2.0 * rawU);
+          vec3 p = mix(aBudPos, position, easeU);
+
+          float heightFactor = smoothstep(-4.45, 4.35, p.y);
+          p.x += sin(uTime * 0.85 + p.y * 0.65) * 0.045 * heightFactor;
+          p.z += cos(uTime * 0.72 + p.x * 0.55) * 0.035 * heightFactor;
+
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          vU = aMeta.x;
+          vSeed = aMeta.y;
+
+          bool isSharedStem = aMeta.z > 2.5;
+          float focusMatch = (uFocus < -0.5)
+            ? 1.0
+            : (abs(aMeta.z - uFocus) < 0.25 ? 0.95 : (isSharedStem ? 0.45 : 0.14));
+          // Spectral threads weave softly into existence as the blooms open
+          float webReveal = smoothstep(0.32, 0.94, uBloom);
+          vAlpha = focusMatch * uConnAlpha * webReveal;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform float uTime;
+        varying float vU;
+        varying float vSeed;
+        varying float vAlpha;
+
+        void main() {
+          // Ethereal horizontal silk-thread glow with subtle traveling pulse
+          float pulse = 0.72 + 0.28 * sin(uTime * 1.8 + vSeed * 18.0 - vU * 4.5);
+          float edgeSoft = 0.65 + 0.35 * sin(vU * 3.14159);
+          float alpha = 0.19 * pulse * edgeSoft * vAlpha;
+          if (alpha < 0.005) discard;
+          gl_FragColor = vec4(0.92, 0.95, 1.0, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    bouquetGroup.add(new THREE.LineSegments(connGeo, connMat));
+
+    // =========================================================================
+    // 9. INTERACTIVE FOCUS PRESETS, WEB TOGGLE & AUTO-SPIN CONTROLS
+    // =========================================================================
+    const CAPTIONS = {
+      '-1': 'Three afterlife blossoms rising separately from one stem.',
+      '0':  'Asphodel · Ancient Greek meadows of eternal rest.',
+      '1':  'Aztec Marigold (Cempasúchil) · Golden trail guiding spirits home.',
+      '2':  'Red Spider Lily (Higanbana) · Fiery equinox bloom of final farewells.'
+    };
+
+    const FOCUS_TARGETS = {
+      '-1': { target: new THREE.Vector3(0.0, 0.20, 0.0), camOffset: null },
+      '0':  { target: new THREE.Vector3(0.05, 2.55, 0.02), camOffset: new THREE.Vector3(0.0, 2.75, 6.4) },
+      '1':  { target: new THREE.Vector3(-2.55, -0.15, 0.30), camOffset: new THREE.Vector3(-3.1, 0.35, 5.4) },
+      '2':  { target: new THREE.Vector3(2.75, -0.35, 0.28), camOffset: new THREE.Vector3(3.3, 0.25, 6.0) }
+    };
+
+    let activeFocus = -1;
+    let autoSpin = true;
+    let showWeb = true;
+    let targetConnAlpha = 1.0;
+    let bloomProgress = 0.0;
+    let isBlooming = true;
+    const BLOOM_DURATION = 6.8; // Seconds from stem sprout -> full radiance
+    let userDragging = false;
+    let isCameraTransitioning = false;
+    const desiredCamPos = getDefaultCamPos();
+    const desiredTarget = new THREE.Vector3(0.0, 0.20, 0.0);
+
+    const focusBtns  = document.querySelectorAll('[data-focus]');
+    const captionEl  = document.getElementById('flower-caption');
+    const btnBloom   = document.getElementById('btn-bloom');
+    const labelBloom = document.getElementById('label-bloom');
+    const btnWeb     = document.getElementById('btn-web');
+    const btnSpin    = document.getElementById('btn-spin');
+    const btnHideUI  = document.getElementById('btn-hideui');
+    const btnShowUI  = document.getElementById('btn-showui');
+
+    function replayBloom() {
+      bloomProgress = 0.0;
+      isBlooming = true;
+      btnBloom.classList.add('active');
+      if (labelBloom) labelBloom.textContent = 'Blooming…';
+    }
+
+    controls.addEventListener('start', () => {
+      userDragging = true;
+      isCameraTransitioning = false;
+    });
+    controls.addEventListener('end', () => {
+      userDragging = false;
+    });
+
+    btnBloom.addEventListener('click', replayBloom);
+
+    focusBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const f = parseInt(btn.dataset.focus, 10);
+        activeFocus = f;
+        sharedUniforms.uFocus.value = f;
+        focusBtns.forEach(b => b.classList.toggle('active', b === btn));
+        if (captionEl) captionEl.textContent = CAPTIONS[String(f)];
+
+        const preset = FOCUS_TARGETS[String(f)];
+        desiredTarget.copy(preset.target);
+        if (preset.camOffset) {
+          desiredCamPos.copy(preset.camOffset);
+        } else {
+          desiredCamPos.copy(getDefaultCamPos());
+        }
+        isCameraTransitioning = true;
+      });
+    });
+
+    btnWeb.addEventListener('click', () => {
+      showWeb = !showWeb;
+      targetConnAlpha = showWeb ? 1.0 : 0.0;
+      btnWeb.classList.toggle('active', showWeb);
+    });
+
+    btnSpin.addEventListener('click', () => {
+      autoSpin = !autoSpin;
+      btnSpin.classList.toggle('active', autoSpin);
+    });
+
+    function toggleUI() {
+      const hidden = document.body.classList.toggle('ui-hidden');
+      btnShowUI.classList.toggle('opacity-0', !hidden);
+      btnShowUI.classList.toggle('pointer-events-none', !hidden);
+    }
+    btnHideUI.addEventListener('click', toggleUI);
+    btnShowUI.addEventListener('click', toggleUI);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'h' || e.key === 'H') toggleUI();
+      if (e.key === 'b' || e.key === 'B') replayBloom();
+    });
+
+    // =========================================================================
+    // 10. ANIMATION LOOP & RESPONSIVE RESIZE
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      // Advance cinematic blooming timeline (0 -> 1)
+      if (isBlooming) {
+        bloomProgress = Math.min(1.0, bloomProgress + dt / BLOOM_DURATION);
+        if (bloomProgress >= 1.0) {
+          isBlooming = false;
+          btnBloom.classList.remove('active');
+          if (labelBloom) labelBloom.textContent = 'Bloom';
+        }
+      }
+
+      sharedUniforms.uTime.value = t;
+      sharedUniforms.uBloom.value = bloomProgress;
+      sharedUniforms.uConnAlpha.value += (targetConnAlpha - sharedUniforms.uConnAlpha.value) * Math.min(1.0, dt * 5.0);
+
+      // Gentle hypnotic showcase sway / rotation just like the video
+      if (autoSpin && !userDragging) {
+        if (activeFocus === -1) {
+          bouquetGroup.rotation.y += dt * 0.28;
+        } else {
+          // Gently return rotation to front when inspecting an individual flower
+          const targetRot = Math.round(bouquetGroup.rotation.y / TAU) * TAU;
+          bouquetGroup.rotation.y += (targetRot - bouquetGroup.rotation.y) * Math.min(1.0, dt * 2.2);
+        }
+      }
+
+      if (isCameraTransitioning && !userDragging) {
+        camera.position.lerp(desiredCamPos, Math.min(1.0, dt * 3.2));
+        controls.target.lerp(desiredTarget, Math.min(1.0, dt * 3.5));
+        if (camera.position.distanceTo(desiredCamPos) < 0.04) {
+          isCameraTransitioning = false;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      const pr = Math.min(window.devicePixelRatio, 2);
+      renderer.setPixelRatio(pr);
+      sharedUniforms.uPixelRatio.value = pr;
+    });
+
+    function startApp() {
+      const loader = document.getElementById('loader');
+      if (loader) loader.classList.add('fade-out');
+      replayBloom();
+      animate();
+    }
+
+    if (document.readyState === 'complete') {
+      startApp();
+    } else {
+      window.addEventListener('load', startApp);
+    }
+  </script>
+</body>
+</html>
