@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/afterlife_flowers_point_lines_3d.html"
+    }
+  ]
+}
